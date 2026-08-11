@@ -1,0 +1,1559 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Zombie Slayer - เปลี่ยนตัวได้ 5 คลาส</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html, body { background: #0a0a0f; overscroll-behavior:none; height:100%; }
+  body {
+    display:flex; flex-direction:column; align-items:center;
+    font-family: 'Segoe UI', 'Tahoma', sans-serif;
+    color:#eee; user-select:none; touch-action:none;
+    padding:6px;
+  }
+  h1 { margin:8px 0 4px; color:#ff4444; letter-spacing:2px; text-shadow:0 0 10px #ff0000; font-size:22px; }
+  #sub { color:#999; font-size:12px; margin-bottom:8px; text-align:center; padding:0 10px; }
+  #wrap { position:relative; width:100%; max-width:900px; touch-action:none; }
+  canvas { background:#151a12; border:3px solid #333; box-shadow:0 0 30px rgba(255,0,0,0.2); width:100%; height:auto; display:block; touch-action:none; }
+  #hud {
+    position:absolute; top:0; left:0; width:100%; padding:8px;
+    display:flex; justify-content:space-between; pointer-events:none;
+    font-size:13px;
+  }
+  .panel { background:rgba(0,0,0,0.55); border:1px solid #444; border-radius:6px; padding:6px 10px; font-size:11px; line-height:1.6; }
+  .buffline { color:#8f8; }
+  .badbuffline { color:#ff8866; }
+  .chars { display:flex; gap:3px; pointer-events:auto; flex-wrap:wrap; justify-content:flex-end; max-width:280px; }
+  .charbox {
+    width:34px; padding:2px 1px; text-align:center; border-radius:6px;
+    border:2px solid #444; background:rgba(0,0,0,0.65); font-size:6.5px;
+    cursor:pointer;
+  }
+  .charbox.active { border-color:#ffcc00; box-shadow:0 0 10px #ffcc00; }
+  .skillbar { height:5px; background:#222; border-radius:3px; margin-top:4px; overflow:hidden; }
+  .skillfill { height:100%; background:#4caf50; width:100%; transition:width 0.1s linear; }
+  #msg {
+    position:absolute; top:45%; left:50%; transform:translate(-50%,-50%);
+    font-size:clamp(24px,6vw,38px); color:#ff3333; text-shadow:0 0 15px #ff0000; display:none; text-align:center;
+    z-index:20;
+  }
+  #msg span { font-size:14px; color:#ccc; display:block; margin-top:10px;}
+  #help {
+    max-width:820px; margin-top:10px; font-size:12px; color:#aaa; line-height:1.6;
+    background:#111; border:1px solid #333; border-radius:8px; padding:10px 16px;
+  }
+  #help b { color:#ffcc00; }
+
+  #pauseBtn {
+    position:absolute; top:8px; right:8px; width:34px; height:34px; border-radius:50%;
+    background:rgba(0,0,0,0.6); border:2px solid #888; color:#eee; font-size:14px;
+    cursor:pointer; z-index:12; pointer-events:auto;
+  }
+  #turretSelect {
+    position:absolute; top:64px; left:50%; transform:translateX(-50%);
+    display:none; gap:5px; pointer-events:auto; z-index:15; flex-wrap:wrap; justify-content:center; width:min(360px,90vw);
+  }
+  .turretBtn {
+    padding:6px 7px; border-radius:8px; border:2px solid #555; background:rgba(0,0,0,0.7);
+    color:#eee; font-size:9.5px; font-weight:bold; cursor:pointer;
+  }
+  .turretBtn.active { border-color:#88ffaa; box-shadow:0 0 8px #88ffaa; color:#88ffaa; }
+  #armorBtn {
+    display:none; position:absolute; top:100px; left:50%; transform:translateX(-50%);
+    padding:6px 10px; border-radius:8px; border:2px solid #4fc3f7; background:rgba(0,0,0,0.7);
+    color:#4fc3f7; font-size:10px; font-weight:bold; cursor:pointer; pointer-events:auto; z-index:15;
+  }
+  #armorBtn small { display:block; font-size:8px; color:#999; }
+  #armorBtn.cd { opacity:0.35; }
+
+  #touchControls { position:absolute; inset:0; pointer-events:none; display:none; z-index:10; }
+  .stick-base {
+    position:absolute; width:100px; height:100px; border-radius:50%;
+    background:rgba(255,255,255,0.08); border:2px solid rgba(255,255,255,0.25);
+    pointer-events:auto;
+  }
+  .stick-knob {
+    position:absolute; width:44px; height:44px; border-radius:50%;
+    background:rgba(255,255,255,0.35); border:2px solid rgba(255,255,255,0.5);
+    top:28px; left:28px; pointer-events:none;
+  }
+  #moveBase { left:16px; bottom:16px; }
+  #aimBase { right:16px; bottom:16px; }
+  #skillBtn {
+    position:absolute; right:26px; bottom:130px; width:64px; height:64px; border-radius:50%;
+    background:rgba(255,204,0,0.25); border:2px solid #ffcc00; color:#ffcc00;
+    font-size:11px; font-weight:bold; display:flex; align-items:center; justify-content:center;
+    pointer-events:auto; text-align:center; line-height:1.2;
+  }
+  #skillBtn.cd { opacity:0.35; }
+  @media (pointer: coarse) {
+    #touchControls { display:block; }
+    #sub { display:none; }
+    #help { display:none; }
+  }
+
+  .overlay {
+    position:absolute; inset:0; background:rgba(5,5,10,0.92);
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    z-index:30; padding:20px; text-align:center;
+  }
+  .overlay h2 { color:#ffcc00; font-size:clamp(18px,4.5vw,26px); margin-bottom:14px; text-shadow:0 0 8px rgba(255,204,0,0.5); }
+  .overlay p { color:#bbb; font-size:12px; margin-bottom:18px; max-width:520px; line-height:1.6; }
+  .diffBtn {
+    width:min(340px, 82vw); padding:14px; margin:6px 0; border-radius:10px;
+    border:2px solid #555; background:#1a1a22; color:#eee; font-size:15px; font-weight:bold;
+    cursor:pointer; pointer-events:auto;
+  }
+  .diffBtn small { display:block; font-weight:normal; color:#999; font-size:11px; margin-top:4px; line-height:1.5; }
+  .diffBtn.e { border-color:#4caf50; } .diffBtn.m { border-color:#ffaa00; } .diffBtn.h { border-color:#ff4444; }
+  .diffBtn:active { transform:scale(0.97); }
+  .tutBtn {
+    width:min(340px, 82vw); padding:14px; margin:6px 0; border-radius:10px;
+    border:2px solid #ffcc00; background:#1a1a22; color:#eee; font-size:15px; font-weight:bold;
+    cursor:pointer; pointer-events:auto;
+  }
+  .tutBtn:active { transform:scale(0.97); }
+
+  #mathBox { display:none; }
+  #mathBox .qtext { font-size:clamp(22px,5.5vw,32px); color:#fff; margin-bottom:16px; }
+  .choiceGrid { display:grid; grid-template-columns:1fr 1fr; gap:10px; width:min(360px,86vw); }
+  .choiceBtn {
+    padding:16px; border-radius:10px; border:2px solid #555; background:#1a1a22;
+    color:#eee; font-size:18px; font-weight:bold; cursor:pointer; pointer-events:auto;
+  }
+  .choiceBtn:active { transform:scale(0.96); }
+  .choiceBtn.wrong { border-color:#ff4444; background:#3a1414; }
+  .choiceBtn.right { border-color:#4caf50; background:#123a17; }
+  #mathFeedback { min-height:20px; font-size:13px; color:#ff8888; margin-top:10px; }
+</style>
+</head>
+<body>
+<h1>ZOMBIE SLAYER</h1>
+<div id="sub">สลับตัวละครได้ 8 คลาส — WASD เดิน / เมาส์เล็ง / คลิกซ้ายโจมตี / คลิกขวาหรือ E ใช้สกิล / กด 1-8 สลับตัว / P หยุดเกมชั่วคราว (มือถือ: จอยซ้ายเดิน จอยขวาเล็ง+ยิง ปุ่ม SKILL ใช้สกิล แตะไอคอนตัวละครสลับ ปุ่ม ⏸ มุมขวาบนหยุดเกม) — เดินชนกล่องแล้วตอบเลขให้ถูกเพื่อรับของ ตอบผิดพลังจะไปอยู่กับซอมบี้แทน!</div>
+<div id="wrap">
+  <canvas id="game" width="900" height="560"></canvas>
+  <div id="hud">
+    <div class="panel">
+      ❤️ HP: <span id="hpTxt">100</span> | 🏆 คะแนน: <span id="scoreTxt">0</span> | 🌊 เวฟ: <span id="waveTxt">1</span>
+      <div id="buffLines"></div>
+      <div id="badBuffLines"></div>
+    </div>
+    <div class="chars">
+      <div class="charbox" id="box1">
+        <div>🏏 นักตี</div>
+        <div class="skillbar"><div class="skillfill" id="fill1"></div></div>
+      </div>
+      <div class="charbox" id="box2">
+        <div>🔫 AK47</div>
+        <div class="skillbar"><div class="skillfill" id="fill2"></div></div>
+      </div>
+      <div class="charbox" id="box3">
+        <div>🎯 สไนเปอร์</div>
+        <div class="skillbar"><div class="skillfill" id="fill3"></div></div>
+      </div>
+      <div class="charbox" id="box4">
+        <div>🛠️ นักสร้าง</div>
+        <div class="skillbar"><div class="skillfill" id="fill4"></div></div>
+      </div>
+      <div class="charbox" id="box5">
+        <div>🥷 นินจา</div>
+        <div class="skillbar"><div class="skillfill" id="fill5"></div></div>
+      </div>
+      <div class="charbox" id="box6">
+        <div>⚡ ไฟฟ้า</div>
+        <div class="skillbar"><div class="skillfill" id="fill6"></div></div>
+      </div>
+      <div class="charbox" id="box7">
+        <div>🔥 ปืนไฟ</div>
+        <div class="skillbar"><div class="skillfill" id="fill7"></div></div>
+      </div>
+      <div class="charbox" id="box8">
+        <div>🚀 RPG</div>
+        <div class="skillbar"><div class="skillfill" id="fill8"></div></div>
+      </div>
+    </div>
+  </div>
+
+  <button id="pauseBtn">⏸</button>
+
+  <div class="overlay" id="pauseOverlay" style="display:none">
+    <h2>⏸ หยุดชั่วคราว</h2>
+    <button class="tutBtn" id="resumeBtn">▶ เล่นต่อ</button>
+  </div>
+
+  <div id="turretSelect">
+    <button class="turretBtn active" data-t="1">🔫 ปืนกล</button>
+    <button class="turretBtn" data-t="2">🔥 ป้อมไฟ</button>
+    <button class="turretBtn" data-t="3">💣 RPG</button>
+    <button class="turretBtn" data-t="4">🩹 รักษา</button>
+  </div>
+  <button id="armorBtn">🛡️ สร้างเกราะ<small>(15วิ)</small></button>
+
+  <div id="msg" style="pointer-events:none">GAME OVER<span id="msgSub">กด R เพื่อเริ่มใหม่ (หรือแตะที่นี่)</span></div>
+
+  <div id="touchControls">
+    <div class="stick-base" id="moveBase"><div class="stick-knob" id="moveKnob"></div></div>
+    <div class="stick-base" id="aimBase"><div class="stick-knob" id="aimKnob"></div></div>
+    <div id="skillBtn">SKILL</div>
+  </div>
+
+  <div class="overlay" id="startScreen">
+    <h2>เลือกระดับความยาก</h2>
+    <p>ในด่านจะมีกล่องสุ่มของปรากฏทุกเวฟ เดินชนแล้วตอบเลขคณิตให้ถูกเพื่อรับรางวัล ระวังซอมบี้พิเศษ: เร็ว / เลือดเยอะ / ซ่อนตัว / บอส หลังเลือกความยากจะมีบทเรียนสอนวิธีเล่นสั้นๆ ก่อนเริ่ม (ข้ามได้)</p>
+    <button class="diffBtn e" data-d="easy">ง่าย<small>เลขคณิต ป.1-3 | ล็อกเป้า+ยิงอัตโนมัติ | นักตีทีเดียวตาย, AK47 2 นัด</small></button>
+    <button class="diffBtn m" data-d="medium">ปานกลาง<small>เลขคณิต ป.4-6 | ยิงอัตโนมัติ (เล็งเอง) | นักตี 2 ที, AK47 3 นัด, สไนเปอร์ 1 นัด</small></button>
+    <button class="diffBtn h" data-d="hard">ยาก<small>เลขคณิต ม.1-3 | กดยิง/เล็งเองทั้งหมด | นักตี 3 ที, AK47 5 นัด, สไนเปอร์ 2 นัด</small></button>
+  </div>
+
+  <div class="overlay" id="tutorialScreen" style="display:none">
+    <h2 id="tutTitle">วิธีเล่น</h2>
+    <div id="tutBody" style="max-width:560px; font-size:13px; color:#ccc; line-height:1.8; text-align:left; margin-bottom:18px;"></div>
+    <button class="tutBtn" id="tutSkipBtn">เริ่มเล่นเลย (ข้ามได้)</button>
+  </div>
+
+  <div class="overlay" id="mathBox">
+    <h2>🎁 ตอบให้ถูกเพื่อรับของ!</h2>
+    <div class="qtext" id="qtext">?</div>
+    <div class="choiceGrid" id="choiceGrid"></div>
+    <div id="mathFeedback"></div>
+  </div>
+</div>
+<div id="help">
+  <b>ระดับความยาก:</b> ง่าย = ล็อกเป้า+ยิงอัตโนมัติ (หันหาเป้าแบบนุ่มนวล ~2 วิ) | ปานกลาง = ยิงอัตโนมัติแต่เล็งเอง | ยาก = กดยิง/เล็งเองทั้งหมด (มีบทเรียนสอนก่อนเริ่มทุกครั้ง กดข้ามได้) | กด P หรือปุ่ม ⏸ มุมขวาบนเพื่อหยุดเกมชั่วคราว<br>
+  <b>1. นักตีไม้:</b> โจมตีระยะประชิดเป็นวงกว้าง | สกิล: หมุนตัวรอบตัวสร้างดาเมจต่อเนื่อง 3 วิ พอสกิลจบจะผลักซอมบี้ทุกตัวในระยะออกไป<br>
+  <b>2. มือปืน AK47:</b> ยิงทีละนัดระยะไกล | สกิล: ระเบิด AOE ตายทันทีทุกตัวในรัศมี<br>
+  <b>3. สไนเปอร์:</b> ยิงแรงแต่ช้า | สกิล: เปิดเผยซอมบี้ซ่อนตัวทั้งหมด ล็อกเป้าตัวเลือดเยอะสุด ชาร์จ 1.5 วิ แล้วยิงทะลุทุกตัวตามแนวยิง ตายทันที<br>
+  <b>4. นักสร้าง:</b> โจมตีประชิดเบาๆ | สกิล (คูลดาวน์ 20 วิ): สร้างป้อมปืนตรงตำแหน่งที่ยืนอยู่ 🔫ปืนกล/🔥ป้อมไฟ/💣RPG/🩹ป้อมรักษา(+20HP/วิ ระยะเท่าไม้กระบอง) เลือกชนิดจากเมนู วางได้ทีละ 1 ป้อม มีเลือดเท่าซอมบี้ปกติ | ปุ่ม 🛡️ แยกต่างหาก: สร้างเกราะ 50 หน่วย คูลดาวน์ 15 วิ ดูดซับดาเมจก่อนเสียเลือด<br>
+  <b>5. นินจา:</b> โจมตีปกติหน่วง 1.5 วิก่อนพุ่งฟันศัตรูตามแนว (ปรับทิศทางระหว่างหน่วงได้) ดาเมจเท่านักตี | สกิล: ซ่อนตัวจากซอมบี้ และเปลี่ยนโจมตีเป็นปาดาวกระจาย 3 ทิศทางชั่วคราว<br>
+  <b>6. ปืนไฟฟ้า:</b> ต้องเล็งเอง ยิงทุก 1 วิ ดาเมจเท่านักตี โจมตีเป็นลูกโซ่กระโดดไปโดนซอมบี้ตัวถัดไปสูงสุด 8 ตัว สตัน 2 วิ | สกิล: สร้างสนามไฟฟ้ารอบตัว 3 วิ ตีลูกโซ่สูงสุด 3 ตัว ดาเมจเท่า AK-47<br>
+  <b>7. ปืนไฟ:</b> ยิงระยะไกล ดาเมจเท่าป้อมไฟ ทำให้ซอมบี้ที่โดนติดไฟลุกไหม้ต่อเนื่อง | สกิล: ปาระเบิดไฟสร้างวงไฟบนพื้นที่ที่ปาไป เผาซอมบี้ที่เดินเข้ามา<br>
+  <b>8. RPG:</b> ยิงจรวดระเบิดวงกว้าง ดาเมจเท่าสไนเปอร์ คูลดาวน์การโจมตี 3 วิ | สกิล: พุ่งไปข้างหน้า ถ้าพุ่งโดนซอมบี้จะผลักกระเด็นออกไป<br>
+  <b>กล่องของ:</b> เกิดทุกเวฟ เวฟละ 1 กล่อง เดินชนแล้วตอบเลขคณิตให้ถูก จะได้รับรางวัลสุ่ม 25% ต่ออย่าง ใช้ร่วมกันได้ สะสมเวลาได้ถ้าซ้ำแบบเดิม — <b>แต่ถ้าตอบผิด รางวัลนั้นจะตกไปอยู่กับซอมบี้แทน (เร่งความเร็ว/ดาเมจ/อัตราเกิด หรือฮีลซอมบี้เต็ม)</b><br>
+  <b>ซอมบี้พิเศษ:</b> 🔵 <b>เร็ว</b> วิ่งเร็วเท่าผู้เล่นตอนติดบัฟ x2 แต่เลือดครึ่งเดียว | 🐘 <b>อึด(เทา)</b> เลือด 2 เท่า วิ่งช้าลง 1.5 เท่า | ⚫ <b>ซ่อนตัว</b> มองไม่เห็นจนกว่าจะเข้าใกล้ตัว ไล่ทำลายป้อมปืนก่อนมาหาผู้เล่น | 🟣 <b>พิษ</b> เลือดเท่าซอมบี้เร็ว ยิงกระสุนพิษใส่ผู้เล่นจากระยะไกล โดนแล้วติดพิษ 5 วิ วิละ 2.5 ดาเมจ | 🛡️ <b>โล่</b> เลือดเท่าซอมบี้อึด ดาเมจ/วิ 15 ป้องกันสกิลทุกชนิดได้ (ต้องใช้การโจมตีปกติจัดการ) | 👑 <b>บอส</b> ออกทุก 5 เวฟ เลือด 5 เท่า ตราบใดยังไม่ตายซอมบี้ทั้งด่านเร็วขึ้น 50%
+</div>
+
+<script>
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+const W = canvas.width, H = canvas.height;
+
+const DIFFS = {
+  easy:   { label:'ง่าย',     mathLevel:'easy',   maxHp:2,  meleeDmg:2,  akDmg:1, sniperDmg:2,
+            builderDmg:1,   fireDmgPerTick:2/3,  rpgDmg:2,   autoAim:true,  autoFire:true  },
+  medium: { label:'ปานกลาง', mathLevel:'medium', maxHp:6,  meleeDmg:3,  akDmg:2, sniperDmg:6,
+            builderDmg:2,   fireDmgPerTick:6/5,  rpgDmg:6,   autoAim:false, autoFire:true  },
+  hard:   { label:'ยาก',     mathLevel:'hard',   maxHp:30, meleeDmg:10, akDmg:6, sniperDmg:15,
+            builderDmg:7.5, fireDmgPerTick:30/7, rpgDmg:15,  autoAim:false, autoFire:false }
+};
+let currentDiff = DIFFS.medium;
+let ZOMBIE_MAXHP = currentDiff.maxHp;
+
+const CHAR = {
+  1: { name:'นักตี', color:'#ffcc55', dmg:3, range:70, arc:1.4, atkCd:400, skillCd:8000, isMelee:true },
+  2: { name:'AK47', color:'#66ccff', dmg:2, range:520, atkCd:220, skillCd:6000, bulletSpeed:11 },
+  3: { name:'สไนเปอร์', color:'#ff6666', dmg:6, range:900, atkCd:1400, skillCd:16000, bulletSpeed:18 },
+  4: { name:'นักสร้าง', color:'#88ffaa', dmg:2, range:65, arc:1.3, atkCd:450, skillCd:20000, isMelee:true },
+  5: { name:'นินจา', color:'#5566ff', dmg:3, range:150, atkCd:400, skillCd:12000 },
+  6: { name:'ไฟฟ้า', color:'#66eeff', dmg:3, range:480, chainRange:180, chainMax:8, stunMs:2000, atkCd:1000, skillCd:9000 },
+  7: { name:'ปืนไฟ', color:'#ff8833', dmg:1, range:480, atkCd:300, skillCd:9000, bulletSpeed:11 },
+  8: { name:'RPG', color:'#996633', dmg:6, range:520, atkCd:3000, skillCd:8000, bulletSpeed:9, splash:90 }
+};
+
+function applyDifficultyToChar(){
+  ZOMBIE_MAXHP = currentDiff.maxHp;
+  CHAR[1].dmg = currentDiff.meleeDmg;
+  CHAR[2].dmg = currentDiff.akDmg;
+  CHAR[3].dmg = currentDiff.sniperDmg;
+  CHAR[4].dmg = currentDiff.builderDmg;
+  CHAR[5].dmg = currentDiff.meleeDmg;
+  CHAR[6].dmg = currentDiff.meleeDmg;
+  CHAR[7].dmg = currentDiff.fireDmgPerTick;
+  CHAR[8].dmg = currentDiff.sniperDmg;
+}
+
+let keys = {};
+let mouse = { x: W/2, y: H/2, down:false };
+
+let moveVec = { x:0, y:0 };
+let moveTouchId = null;
+let touchAiming = false;
+let touchAimAngle = 0;
+let touchFiring = false;
+let aimTouchId = null;
+let selectedTurretType = 1;
+
+let player, zombies, bullets, particles, turrets, score, wave, gameOver, spawnTimer, waveZombiesLeft, invisTimer;
+let crate = null;
+let mathModalOpen = false;
+let currentQuestion = null;
+let gameStarted = false;
+let gamePaused = false;
+let zombieBuffs = { speedUntil:0, dmgUntil:0, spawnUntil:0 };
+let zombieBullets = [];
+let firePatches = [];
+
+function canvasCoords(clientX, clientY){
+  const r = canvas.getBoundingClientRect();
+  return { x: (clientX - r.left) * (W / r.width), y: (clientY - r.top) * (H / r.height) };
+}
+function getAimAngle(){
+  if(currentDiff.autoAim) return player.facing;
+  return touchAiming ? touchAimAngle : angleTo(player.x, player.y, mouse.x, mouse.y);
+}
+function getAimTarget(){
+  if(touchAiming){ const a = touchAimAngle; return { x: player.x + Math.cos(a)*260, y: player.y + Math.sin(a)*260 }; }
+  return { x: mouse.x, y: mouse.y };
+}
+function isFiring(){ return currentDiff.autoFire || mouse.down || touchFiring; }
+function now_(){ return performance.now(); }
+function dmgMult(){ return now_() < player.dmgBoostUntil ? 2 : 1; }
+function speedMult(){ return now_() < player.speedBoostUntil ? 2 : 1; }
+function fireRateMult(){ return now_() < player.fireRateBoostUntil ? 0.5 : 1; }
+
+function resetGame(){
+  applyDifficultyToChar();
+  player = {
+    x: W/2, y: H/2, hp:100, maxHp:100, speed:3.4,
+    current:1,
+    lastAtk:{1:0,2:0,3:0,4:0,5:0,6:0,7:0,8:0},
+    lastSkill:{1:-99999,2:-99999,3:-99999,4:-99999,5:-99999,6:-99999,7:-99999,8:-99999},
+    facing:0, meleeFlash:0, invisible:false,
+    speedBoostUntil:0, dmgBoostUntil:0, fireRateBoostUntil:0,
+    spinUntil:0, spinLastTick:0,
+    ninja:{ state:'idle', cooldownUntil:0, chargeStart:0, angle:0, shurikenUntil:0, lastShuriken:0 },
+    snipeCharge:null, sniperBeamUntil:0, sniperBeamAngle:0,
+    poisonUntil:0, poisonDps:0, chainVisual:null, spinWasActive:false,
+    armorHp:0, armorMax:50, armorCooldownUntil:0,
+    electricFieldUntil:0, electricFieldLastTick:0
+  };
+  zombies = []; bullets = []; particles = []; turrets = []; zombieBullets = []; firePatches = [];
+  score = 0; wave = 1; waveZombiesLeft = 6;
+  spawnTimer = 0; invisTimer = 0; gameOver = false; gamePaused = false;
+  crate = null; mathModalOpen = false;
+  zombieBuffs = { speedUntil:0, dmgUntil:0, spawnUntil:0 };
+  document.getElementById('msg').style.display='none';
+  document.getElementById('mathBox').style.display='none';
+  document.getElementById('pauseOverlay').style.display='none';
+  document.getElementById('pauseBtn').textContent = '⏸';
+  spawnCrate();
+}
+
+const ZTYPES = {
+  0: { name:'ปกติ',   color:'#4a8f3c', hpMult:1,   speedMult:1,      radius:16, hitR:26, dps:10, fixedSpeed:null },
+  1: { name:'เร็ว',    color:'#4aa8ff', hpMult:0.5, speedMult:1,      radius:14, hitR:24, dps:12.5, fixedSpeed:6.8 },
+  2: { name:'อึด',    color:'#8a8a8a', hpMult:2,   speedMult:1/1.5,  radius:20, hitR:32, dps:15, fixedSpeed:null },
+  3: { name:'ซ่อนตัว', color:'#222222', hpMult:1,   speedMult:1,      radius:16, hitR:26, dps:25, fixedSpeed:null, stealth:true },
+  4: { name:'บอส',    color:'#7a1fa2', hpMult:5,   speedMult:1,      radius:26, hitR:40, dps:50, fixedSpeed:null, boss:true },
+  5: { name:'พิษ',    color:'#8e44ad', hpMult:0.5, speedMult:1,      radius:15, hitR:25, dps:8, fixedSpeed:null, poison:true, spitRange:260, spitInterval:2000 },
+  6: { name:'โล่',    color:'#4a6fa5', hpMult:2,   speedMult:1,      radius:19, hitR:31, dps:15, fixedSpeed:null, blocksSkills:true }
+};
+function blocksSkill(z){ return !!ZTYPES[z.type||0].blocksSkills; }
+let lastBossWave = 0;
+function bossAlive(){ return zombies.some(z=>!z.dead && ZTYPES[z.type||0].boss); }
+
+function spawnZombie(type){
+  type = type || 0;
+  const tpl = ZTYPES[type];
+  const edge = Math.floor(Math.random()*4);
+  let x,y;
+  if(edge===0){ x=Math.random()*W; y=-30; }
+  else if(edge===1){ x=Math.random()*W; y=H+30; }
+  else if(edge===2){ x=-30; y=Math.random()*H; }
+  else { x=W+30; y=Math.random()*H; }
+  const maxHp = Math.max(1, Math.round(ZOMBIE_MAXHP * tpl.hpMult));
+  const baseSpeed = tpl.fixedSpeed || (0.7+Math.random()*0.6+(wave*0.03)) * tpl.speedMult;
+  zombies.push({ x, y, type, hp:maxHp, maxHp, speed:baseSpeed, hitFlash:0, revealed:false, lastSpit:0, stunUntil:0, burnUntil:0, lastBurnTick:0 });
+}
+
+function pickZombieType(){
+  if(wave < 2) return 0;
+  const r = Math.random();
+  if(r < 0.48) return 0;
+  if(r < 0.60) return 1;
+  if(r < 0.72) return 2;
+  if(r < 0.82) return 3;
+  if(r < 0.92) return 5;
+  return 6;
+}
+
+function spawnBoss(){
+  spawnZombie(4);
+}
+
+function spawnCrate(){
+  const x = 70 + Math.random()*(W-140);
+  const y = 70 + Math.random()*(H-140);
+  const reward = 1 + Math.floor(Math.random()*4);
+  crate = { x, y, reward };
+}
+
+function dist(a,b){ return Math.hypot(a.x-b.x, a.y-b.y); }
+function damagePlayer(amount){
+  if(player.armorHp > 0){
+    const absorbed = Math.min(player.armorHp, amount);
+    player.armorHp -= absorbed;
+    amount -= absorbed;
+  }
+  if(amount > 0){
+    player.hp -= amount;
+    if(player.hp <= 0){ player.hp = 0; endGame(); }
+  }
+}
+
+function damageZombie(z, dmg){
+  z.hp -= dmg;
+  z.hitFlash = 8;
+  spawnParticles(z.x, z.y, '#ffaa00', 4);
+  if(z.hp <= 0) killZombie(z);
+}
+function killZombie(z){
+  z.dead = true;
+  score += 10;
+  spawnParticles(z.x, z.y, '#ff3333', 14);
+}
+function spawnParticles(x,y,color,n){
+  for(let i=0;i<n;i++){
+    particles.push({ x,y, vx:(Math.random()-0.5)*4, vy:(Math.random()-0.5)*4, life:20+Math.random()*10, color });
+  }
+}
+function angleTo(x1,y1,x2,y2){ return Math.atan2(y2-y1, x2-x1); }
+function rotateTowards(current, target, maxDelta){
+  let diff = target - current;
+  while(diff > Math.PI) diff -= Math.PI*2;
+  while(diff < -Math.PI) diff += Math.PI*2;
+  if(Math.abs(diff) <= maxDelta) return target;
+  return current + Math.sign(diff)*maxDelta;
+}
+function pointSegDist(px,py,x1,y1,x2,y2){
+  const dx=x2-x1, dy=y2-y1;
+  const lenSq = dx*dx+dy*dy;
+  let t = lenSq===0 ? 0 : ((px-x1)*dx+(py-y1)*dy)/lenSq;
+  t = Math.max(0, Math.min(1, t));
+  const cx = x1+dx*t, cy = y1+dy*t;
+  return Math.hypot(px-cx, py-cy);
+}
+function randInt(a,b){ return Math.floor(Math.random()*(b-a+1))+a; }
+function shuffle(arr){ for(let i=arr.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [arr[i],arr[j]]=[arr[j],arr[i]]; } return arr; }
+function nearestZombie(pos, range, filterFn){
+  let best=null, bestD=range;
+  zombies.forEach(z=>{
+    if(z.dead) return;
+    if(filterFn && !filterFn(z)) return;
+    const d=dist(pos,z); if(d<bestD){ bestD=d; best=z; }
+  });
+  return best;
+}
+function pickZombieInAimCone(origin, angle, range, coneHalfAngle, filterFn){
+  let best=null, bestD=range;
+  zombies.forEach(z=>{
+    if(z.dead) return;
+    if(filterFn && !filterFn(z)) return;
+    const d = dist(origin, z);
+    if(d > range) return;
+    const za = angleTo(origin.x, origin.y, z.x, z.y);
+    let diff = Math.abs(za - angle);
+    while(diff > Math.PI) diff = Math.PI*2 - diff;
+    if(diff < coneHalfAngle && d < bestD){ bestD = d; best = z; }
+  });
+  return best;
+}
+function visibleToPlayer(z){ return z.type!==3 || z.revealed; }
+function visibleToTurret(z){ return z.type!==3; }
+function nearestTurret(pos, range){
+  let best=null, bestD=range;
+  turrets.forEach(t=>{ if(t.dead) return; const d=dist(pos,t); if(d<bestD){ bestD=d; best=t; } });
+  return best;
+}
+
+// ---- Math question generator ----
+function generateQuestion(level){
+  let q, ans;
+  if(level === 'easy'){
+    const useMul = Math.random() < 0.3;
+    if(useMul){
+      const a = randInt(1,5), b = randInt(1,5);
+      ans = a*b; q = `${a} × ${b} = ?`;
+    } else {
+      const op = Math.random()<0.5 ? '+' : '-';
+      let a = randInt(1,20), b = randInt(1,20);
+      if(op==='-' && b>a) [a,b]=[b,a];
+      ans = op==='+' ? a+b : a-b;
+      q = `${a} ${op} ${b} = ?`;
+    }
+  } else if(level === 'medium'){
+    const ops = ['+','-','×','÷'];
+    const op = ops[randInt(0,3)];
+    let a,b;
+    if(op==='×'){ a=randInt(2,12); b=randInt(2,12); ans=a*b; }
+    else if(op==='÷'){ b=randInt(2,12); ans=randInt(2,12); a=b*ans; }
+    else { a=randInt(10,100); b=randInt(10,100); if(op==='-'&&b>a)[a,b]=[b,a]; ans = op==='+'?a+b:a-b; }
+    q = `${a} ${op} ${b} = ?`;
+  } else {
+    const type = randInt(0,2);
+    if(type===0){
+      const a=randInt(2,10), b=randInt(2,10), c=randInt(2,10);
+      ans = a + b*c;
+      q = `${a} + ${b} × ${c} = ?`;
+    } else if(type===1){
+      const x = randInt(1,20), b=randInt(1,20);
+      const sum = x+b;
+      ans = x;
+      q = `x + ${b} = ${sum}, x = ?`;
+    } else {
+      const a = randInt(2,9);
+      ans = a*a;
+      q = `${a}² = ?`;
+    }
+  }
+  const choices = new Set([ans]);
+  let guard = 0;
+  while(choices.size < 4 && guard < 50){
+    guard++;
+    const delta = randInt(-6,6) || 1;
+    const v = ans + delta;
+    if(v >= 0) choices.add(v);
+  }
+  return { q, ans, choices: shuffle([...choices]) };
+}
+
+function openMathModal(){
+  mathModalOpen = true;
+  currentQuestion = generateQuestion(currentDiff.mathLevel);
+  renderMathModal();
+  document.getElementById('mathBox').style.display = 'flex';
+}
+function renderMathModal(){
+  document.getElementById('qtext').textContent = currentQuestion.q;
+  document.getElementById('mathFeedback').textContent = '';
+  const grid = document.getElementById('choiceGrid');
+  grid.innerHTML = '';
+  currentQuestion.choices.forEach(c=>{
+    const btn = document.createElement('button');
+    btn.className = 'choiceBtn';
+    btn.textContent = c;
+    btn.addEventListener('click', ()=> onAnswer(c, btn));
+    grid.appendChild(btn);
+  });
+}
+function onAnswer(val, btn){
+  if(val === currentQuestion.ans){
+    btn.classList.add('right');
+    document.getElementById('mathFeedback').style.color = '#8f8';
+    document.getElementById('mathFeedback').textContent = 'ถูกต้อง! ได้รับของรางวัล';
+    applyReward(crate.reward);
+    crate = null;
+    setTimeout(()=>{
+      mathModalOpen = false;
+      document.getElementById('mathBox').style.display = 'none';
+    }, 500);
+  } else {
+    btn.classList.add('wrong');
+    document.getElementById('mathFeedback').style.color = '#ff8888';
+    document.getElementById('mathFeedback').textContent = 'ผิด! พลังนั้นตกไปอยู่กับซอมบี้แทน!';
+    applyZombieBuff(crate.reward);
+    crate = null;
+    setTimeout(()=>{
+      mathModalOpen = false;
+      document.getElementById('mathBox').style.display = 'none';
+    }, 700);
+  }
+}
+function applyReward(r){
+  const now = now_();
+  if(r === 1){
+    player.hp = Math.min(player.maxHp, player.hp + 35);
+    spawnParticles(player.x, player.y, '#4caf50', 20);
+  } else if(r === 2){
+    player.speedBoostUntil = Math.max(now, player.speedBoostUntil) + 30000;
+    spawnParticles(player.x, player.y, '#66ccff', 20);
+  } else if(r === 3){
+    player.dmgBoostUntil = Math.max(now, player.dmgBoostUntil) + 30000;
+    spawnParticles(player.x, player.y, '#ff4444', 20);
+  } else if(r === 4){
+    player.fireRateBoostUntil = Math.max(now, player.fireRateBoostUntil) + 30000;
+    spawnParticles(player.x, player.y, '#ffdd55', 20);
+  }
+}
+
+function applyZombieBuff(r){
+  const now = now_();
+  if(r === 1){
+    zombies.forEach(z=> z.hp = z.maxHp);
+    spawnParticles(player.x, player.y, '#4a8f3c', 20);
+  } else if(r === 2){
+    zombieBuffs.speedUntil = Math.max(now, zombieBuffs.speedUntil) + 30000;
+  } else if(r === 3){
+    zombieBuffs.dmgUntil = Math.max(now, zombieBuffs.dmgUntil) + 30000;
+  } else if(r === 4){
+    zombieBuffs.spawnUntil = Math.max(now, zombieBuffs.spawnUntil) + 30000;
+  }
+}
+
+function buildTurret(type){
+  const x = Math.max(30, Math.min(W-30, player.x));
+  const y = Math.max(30, Math.min(H-30, player.y));
+  turrets.forEach(tu=> spawnParticles(tu.x, tu.y, '#888888', 10));
+  turrets = [];
+  turrets.push({ x, y, type, hp:ZOMBIE_MAXHP, maxHp:ZOMBIE_MAXHP, lastFire: now_() });
+  spawnParticles(x, y, '#88ffaa', 16);
+}
+
+function createArmor(){
+  if(!gameStarted || gameOver || mathModalOpen || gamePaused) return;
+  const now = now_();
+  if(now < player.armorCooldownUntil) return;
+  player.armorHp = player.armorMax;
+  player.armorCooldownUntil = now + 15000;
+  spawnParticles(player.x, player.y, '#4fc3f7', 24);
+}
+
+function pickHighestHpZombie(){
+  let best=null, bestHp=-1;
+  zombies.forEach(z=>{ if(!z.dead && z.hp>bestHp){ bestHp=z.hp; best=z; } });
+  return best;
+}
+
+function fireSniperBeam(target){
+  let angle;
+  if(target && !target.dead) angle = angleTo(player.x, player.y, target.x, target.y);
+  else angle = player.facing;
+  player.facing = angle;
+  const range = 1000;
+  zombies.forEach(z=>{
+    if(z.dead || blocksSkill(z)) return;
+    const dx = z.x-player.x, dy = z.y-player.y;
+    const proj = dx*Math.cos(angle) + dy*Math.sin(angle);
+    if(proj < 0 || proj > range) return;
+    const perp = Math.abs(dx*Math.sin(angle) - dy*Math.cos(angle));
+    if(perp < 22) killZombie(z);
+  });
+  player.sniperBeamAngle = angle;
+  player.sniperBeamUntil = now_() + 250;
+  spawnParticles(player.x, player.y, '#ffffff', 24);
+}
+
+function updateNinja(now){
+  const nj = player.ninja;
+  const shurikenMode = now < nj.shurikenUntil;
+
+  if(shurikenMode){
+    if(now - nj.lastShuriken > 300 * fireRateMult() && isFiring()){
+      nj.lastShuriken = now;
+      const a = getAimAngle();
+      player.facing = a;
+      [-0.25, 0, 0.25].forEach(off=>{
+        const ang = a + off;
+        bullets.push({ x:player.x, y:player.y, vx:Math.cos(ang)*10, vy:Math.sin(ang)*10, dmg: CHAR[2].dmg*dmgMult(), life:70, isShuriken:true });
+      });
+    }
+    return;
+  }
+
+  if(nj.state === 'idle'){
+    if(isFiring() && now > nj.cooldownUntil){
+      nj.state = 'charging';
+      nj.chargeStart = now;
+      nj.angle = getAimAngle();
+    }
+  } else if(nj.state === 'charging'){
+    nj.angle = getAimAngle();
+    player.facing = nj.angle;
+    if(now - nj.chargeStart >= 1500){
+      const range = CHAR[5].range;
+      const fromX = player.x, fromY = player.y;
+      let toX = player.x + Math.cos(nj.angle)*range;
+      let toY = player.y + Math.sin(nj.angle)*range;
+      toX = Math.max(20, Math.min(W-20, toX));
+      toY = Math.max(20, Math.min(H-20, toY));
+      player.x = toX; player.y = toY;
+      zombies.forEach(z=>{
+        if(z.dead || !visibleToPlayer(z)) return;
+        if(pointSegDist(z.x, z.y, fromX, fromY, toX, toY) < 34) damageZombie(z, CHAR[5].dmg*dmgMult());
+      });
+      spawnParticles(fromX, fromY, '#8888ff', 14);
+      spawnParticles(toX, toY, '#8888ff', 14);
+      nj.state = 'cooldown';
+      nj.cooldownUntil = now + 700;
+    }
+  } else if(nj.state === 'cooldown'){
+    if(now > nj.cooldownUntil) nj.state = 'idle';
+  }
+}
+
+window.addEventListener('keydown', e=>{
+  keys[e.key.toLowerCase()] = true;
+  if(['1','2','3','4','5','6','7','8'].includes(e.key)) player.current = parseInt(e.key);
+  if(e.key.toLowerCase()==='e') useSkill();
+  if(e.key.toLowerCase()==='r' && gameOver) resetGame();
+});
+window.addEventListener('keyup', e=> keys[e.key.toLowerCase()] = false);
+canvas.addEventListener('mousemove', e=>{
+  const p = canvasCoords(e.clientX, e.clientY);
+  mouse.x = p.x; mouse.y = p.y;
+});
+canvas.addEventListener('mousedown', e=>{
+  if(e.button===0) mouse.down = true;
+  if(e.button===2) useSkill();
+});
+canvas.addEventListener('mouseup', e=>{ if(e.button===0) mouse.down=false; });
+canvas.addEventListener('contextmenu', e=> e.preventDefault());
+canvas.addEventListener('touchstart', e=>{
+  if(gameOver){ e.preventDefault(); resetGame(); }
+}, {passive:false});
+
+// ---- Mobile touch controls ----
+const moveBase = document.getElementById('moveBase');
+const moveKnob = document.getElementById('moveKnob');
+const aimBase = document.getElementById('aimBase');
+const aimKnob = document.getElementById('aimKnob');
+const skillBtn = document.getElementById('skillBtn');
+const STICK_R = 42;
+
+function stickVector(baseEl, clientX, clientY){
+  const r = baseEl.getBoundingClientRect();
+  const cx = r.left + r.width/2, cy = r.top + r.height/2;
+  let dx = clientX - cx, dy = clientY - cy;
+  const d = Math.hypot(dx,dy);
+  if(d > STICK_R){ dx = dx/d*STICK_R; dy = dy/d*STICK_R; }
+  return { dx, dy, dist:Math.min(d, STICK_R) };
+}
+moveBase.addEventListener('touchstart', e=>{ e.preventDefault(); const t=e.changedTouches[0]; moveTouchId=t.identifier; updateMoveStick(t.clientX,t.clientY); }, {passive:false});
+moveBase.addEventListener('touchmove', e=>{ e.preventDefault(); for(const t of e.changedTouches){ if(t.identifier===moveTouchId) updateMoveStick(t.clientX,t.clientY); } }, {passive:false});
+function endMoveTouch(e){ for(const t of e.changedTouches){ if(t.identifier===moveTouchId){ moveTouchId=null; moveVec.x=0; moveVec.y=0; moveKnob.style.left='28px'; moveKnob.style.top='28px'; } } }
+moveBase.addEventListener('touchend', endMoveTouch);
+moveBase.addEventListener('touchcancel', endMoveTouch);
+function updateMoveStick(clientX, clientY){
+  const v = stickVector(moveBase, clientX, clientY);
+  moveVec.x = v.dx / STICK_R; moveVec.y = v.dy / STICK_R;
+  moveKnob.style.left = (28+v.dx)+'px'; moveKnob.style.top = (28+v.dy)+'px';
+}
+aimBase.addEventListener('touchstart', e=>{ e.preventDefault(); const t=e.changedTouches[0]; aimTouchId=t.identifier; updateAimStick(t.clientX,t.clientY); }, {passive:false});
+aimBase.addEventListener('touchmove', e=>{ e.preventDefault(); for(const t of e.changedTouches){ if(t.identifier===aimTouchId) updateAimStick(t.clientX,t.clientY); } }, {passive:false});
+function endAimTouch(e){ for(const t of e.changedTouches){ if(t.identifier===aimTouchId){ aimTouchId=null; touchAiming=false; touchFiring=false; aimKnob.style.left='28px'; aimKnob.style.top='28px'; } } }
+aimBase.addEventListener('touchend', endAimTouch);
+aimBase.addEventListener('touchcancel', endAimTouch);
+function updateAimStick(clientX, clientY){
+  const v = stickVector(aimBase, clientX, clientY);
+  aimKnob.style.left = (28+v.dx)+'px'; aimKnob.style.top = (28+v.dy)+'px';
+  if(v.dist > 8){ touchAiming=true; touchAimAngle = Math.atan2(v.dy,v.dx); touchFiring=true; } else { touchFiring=false; }
+}
+skillBtn.addEventListener('touchstart', e=>{ e.preventDefault(); useSkill(); }, {passive:false});
+[1,2,3,4,5,6,7,8].forEach(i=>{
+  document.getElementById('box'+i).addEventListener('touchstart', e=>{ e.preventDefault(); player.current=i; }, {passive:false});
+  document.getElementById('box'+i).addEventListener('click', ()=>{ player.current=i; });
+});
+
+document.querySelectorAll('.turretBtn').forEach(btn=>{
+  const handler = ()=>{
+    selectedTurretType = parseInt(btn.dataset.t);
+    document.querySelectorAll('.turretBtn').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+  };
+  btn.addEventListener('click', handler);
+  btn.addEventListener('touchstart', e=>{ e.preventDefault(); handler(); }, {passive:false});
+});
+document.getElementById('armorBtn').addEventListener('click', createArmor);
+document.getElementById('armorBtn').addEventListener('touchstart', e=>{ e.preventDefault(); createArmor(); }, {passive:false});
+
+// difficulty selection
+document.querySelectorAll('.diffBtn').forEach(btn=>{
+  btn.addEventListener('click', ()=> startWithDifficulty(btn.dataset.d));
+  btn.addEventListener('touchstart', e=>{ e.preventDefault(); startWithDifficulty(btn.dataset.d); }, {passive:false});
+});
+function startWithDifficulty(key){
+  currentDiff = DIFFS[key];
+  document.getElementById('startScreen').style.display = 'none';
+  showTutorial(key);
+}
+
+function showTutorial(key){
+  const body = document.getElementById('tutBody');
+  let lines = [];
+  if(key === 'easy'){
+    lines.push('🔒 <b>โหมดง่าย:</b> ระบบจะ<b>ล็อกเป้าและยิงอัตโนมัติ</b>ให้เอง แค่เดินเข้าใกล้ซอมบี้ ตัวละครจะโจมตีเป้าที่ใกล้ที่สุดเอง');
+  } else if(key === 'medium'){
+    lines.push('🔫 <b>โหมดปานกลาง:</b> <b>ยิงอัตโนมัติ</b>ตลอดเวลา แต่ยังต้อง<b>เล็งทิศทางเอง</b>ด้วยเมาส์หรือจอยขวา');
+  } else {
+    lines.push('🎯 <b>โหมดยาก:</b> ต้อง<b>กดยิง/ตี</b>และ<b>เล็งเอง</b>ทั้งหมด ไม่มีระบบช่วยเหลือ');
+  }
+  lines.push('🕹️ <b>บังคับ:</b> WASD/จอยซ้ายเดิน | เมาส์/จอยขวาเล็ง | คลิกซ้ายหรือจอยขวาโจมตี | E/คลิกขวา/ปุ่ม SKILL ใช้สกิล | กด 1-8 หรือแตะไอคอนสลับตัวละคร | กด P หรือปุ่ม ⏸ เพื่อหยุดเกมชั่วคราว');
+  lines.push('🎁 <b>กล่องของ:</b> เดินชนกล่องแล้วตอบเลขคณิตให้ถูก จะได้รางวัลสุ่ม (เพิ่มเลือด/วิ่งเร็ว x2/ดาเมจ x2/ยิงเร็ว x2) ใช้ร่วมกันได้ — <b>แต่ถ้าตอบผิด รางวัลนั้นจะตกไปอยู่กับซอมบี้แทน!</b>');
+  lines.push('🧟 <b>ซอมบี้พิเศษ:</b> 🔵เร็ว(เลือดน้อย) 🐘เทาอึด(เลือดเยอะ วิ่งช้า) ⚫ซ่อนตัว(มองไม่เห็นจนกว่าจะเข้าใกล้ตัว ไล่ล่าป้อมปืนก่อน) 🟣พิษ(ยิงกระสุนพิษใส่ผู้เล่นจากระยะไกล) 🛡️โล่(ป้องกันสกิลทุกชนิด ต้องตีด้วยการโจมตีปกติ) 👑บอส(ออกทุก 5 เวฟ ตราบใดยังไม่ตายซอมบี้ทั้งด่านเร็วขึ้น 50%)');
+  lines.push('🛠️ <b>นักสร้าง:</b> เลือกชนิดป้อมปืน (🔫/🔥/💣/🩹รักษา) จากเมนู แล้วใช้สกิลสร้างที่ตำแหน่งที่ยืนอยู่ (คูลดาวน์ 20 วิ) วางได้ทีละ 1 ป้อม | ปุ่ม 🛡️ แยก: สร้างเกราะ 50 หน่วย คูลดาวน์ 15 วิ');
+  lines.push('🎯 <b>สไนเปอร์:</b> สกิลจะเปิดเผยซอมบี้ซ่อนตัวทั้งหมดและล็อกเป้าตัวที่เลือดเยอะสุด ชาร์จ 1.5 วิแล้วยิงทะลุทุกตัวที่ขวางแนวยิง ตายทันที!');
+  lines.push('🥷 <b>นินจา:</b> โจมตีปกติต้องหน่วง 1.5 วิก่อนพุ่งเข้าฟันศัตรูตามแนวพุ่ง (ปรับทิศระหว่างหน่วงได้) | สกิล: ซ่อนตัวจากซอมบี้และเปลี่ยนโจมตีเป็นปาดาวกระจาย 3 ทิศทางชั่วคราว');
+  lines.push('⚡ <b>ปืนไฟฟ้า:</b> ต้องเล็งเอง ยิงทุก 1 วิ โจมตีกระโดดเป็นลูกโซ่สูงสุด 8 ตัว สตัน 2 วิ | สกิล: สร้างสนามไฟฟ้ารอบตัว 3 วิ ตีลูกโซ่สูงสุด 3 ตัว ดาเมจเท่า AK-47');
+  lines.push('🔥 <b>ปืนไฟ:</b> ยิงระยะไกลทำให้ซอมบี้ติดไฟลุกไหม้ต่อเนื่อง | สกิล: ปาระเบิดไฟสร้างวงไฟบนพื้นที่ เผาซอมบี้ที่เดินเข้ามา');
+  lines.push('🚀 <b>RPG:</b> ยิงจรวดระเบิดวงกว้าง ดาเมจเท่าสไนเปอร์ คูลดาวน์ 3 วิ | สกิล: พุ่งไปข้างหน้า ถ้าพุ่งโดนซอมบี้จะผลักกระเด็นออกไป');
+  body.innerHTML = lines.map(l=>`<div style="margin-bottom:8px;">${l}</div>`).join('');
+  document.getElementById('tutorialScreen').style.display = 'flex';
+}
+
+document.getElementById('tutSkipBtn').addEventListener('click', beginGameAfterTutorial);
+document.getElementById('tutSkipBtn').addEventListener('touchstart', e=>{ e.preventDefault(); beginGameAfterTutorial(); }, {passive:false});
+function beginGameAfterTutorial(){
+  document.getElementById('tutorialScreen').style.display = 'none';
+  gameStarted = true;
+  resetGame();
+  lastTime = performance.now();
+}
+
+function togglePause(){
+  if(!gameStarted || gameOver || mathModalOpen) return;
+  gamePaused = !gamePaused;
+  document.getElementById('pauseOverlay').style.display = gamePaused ? 'flex' : 'none';
+  document.getElementById('pauseBtn').textContent = gamePaused ? '▶' : '⏸';
+  if(!gamePaused) lastTime = performance.now();
+}
+document.getElementById('pauseBtn').addEventListener('click', togglePause);
+document.getElementById('pauseBtn').addEventListener('touchstart', e=>{ e.preventDefault(); togglePause(); }, {passive:false});
+document.getElementById('resumeBtn').addEventListener('click', togglePause);
+document.getElementById('resumeBtn').addEventListener('touchstart', e=>{ e.preventDefault(); togglePause(); }, {passive:false});
+window.addEventListener('keydown', e=>{
+  if(e.key.toLowerCase()==='p' || e.key==='Escape') togglePause();
+});
+
+function useSkill(){
+  if(gameOver || mathModalOpen || !gameStarted || gamePaused) return;
+  const c = player.current;
+  const t = now_();
+  const def = CHAR[c];
+  if(t - player.lastSkill[c] < def.skillCd) return;
+  player.lastSkill[c] = t;
+
+  if(c === 1){
+    player.spinUntil = t + 3000;
+    player.spinLastTick = t - 300;
+  } else if(c === 2){
+    const tg = getAimTarget();
+    bullets.push({ x:player.x, y:player.y, tx:tg.x, ty:tg.y, isGrenade:true, t:0, dur:35 });
+  } else if(c === 3){
+    zombies.forEach(z=>{ if(z.type===3) z.revealed = true; });
+    const target = pickHighestHpZombie();
+    if(target){
+      player.snipeCharge = { target, startTime:t, fireTime:t+1500, active:true };
+    } else {
+      player.lastSkill[c] = -99999; // nothing to snipe, refund cooldown
+    }
+  } else if(c === 4){
+    buildTurret(selectedTurretType);
+  } else if(c === 5){
+    player.invisible = true;
+    invisTimer = 6000;
+    player.ninja.shurikenUntil = t + 6000;
+    player.ninja.state = 'idle';
+  } else if(c === 6){
+    player.electricFieldUntil = t + 3000;
+    player.electricFieldLastTick = t - 600;
+    spawnParticles(player.x, player.y, '#66eeff', 30);
+  } else if(c === 7){
+    const tg = getAimTarget();
+    bullets.push({ x:player.x, y:player.y, tx:tg.x, ty:tg.y, isFireBomb:true, t:0, dur:35 });
+  } else if(c === 8){
+    const a = getAimAngle();
+    const range = 160;
+    const fromX = player.x, fromY = player.y;
+    let toX = player.x + Math.cos(a)*range;
+    let toY = player.y + Math.sin(a)*range;
+    toX = Math.max(20, Math.min(W-20, toX));
+    toY = Math.max(20, Math.min(H-20, toY));
+    player.x = toX; player.y = toY;
+    player.facing = a;
+    zombies.forEach(z=>{
+      if(z.dead || !visibleToPlayer(z) || blocksSkill(z)) return;
+      if(pointSegDist(z.x, z.y, fromX, fromY, toX, toY) < 40){
+        const pa = angleTo(player.x, player.y, z.x, z.y);
+        const push = 80;
+        z.x = Math.max(-40, Math.min(W+40, z.x + Math.cos(pa)*push));
+        z.y = Math.max(-40, Math.min(H+40, z.y + Math.sin(pa)*push));
+      }
+    });
+    spawnParticles(fromX, fromY, '#996633', 14);
+    spawnParticles(toX, toY, '#996633', 14);
+  }
+}
+
+function tryAttack(now){
+  const c = player.current;
+  const def = CHAR[c];
+  if(now - player.lastAtk[c] < def.atkCd * fireRateMult()) return;
+
+  if(def.isMelee){
+    if(!isFiring()) return;
+    player.lastAtk[c] = now;
+    player.meleeFlash = 10;
+    const a = getAimAngle();
+    player.facing = a;
+    zombies.forEach(z=>{
+      if(z.dead) return;
+      if(!visibleToPlayer(z)) return;
+      const d = dist(player, z);
+      if(d < def.range){
+        const za = angleTo(player.x, player.y, z.x, z.y);
+        let diff = Math.abs(za - a);
+        if(diff > Math.PI) diff = 2*Math.PI - diff;
+        if(diff < def.arc/2) damageZombie(z, def.dmg*dmgMult());
+      }
+    });
+  } else if(c === 2){
+    if(!isFiring()) return;
+    player.lastAtk[c] = now;
+    const a = getAimAngle();
+    player.facing = a;
+    bullets.push({ x:player.x, y:player.y, vx:Math.cos(a)*def.bulletSpeed, vy:Math.sin(a)*def.bulletSpeed, dmg: def.dmg*dmgMult(), owner:2, life:100 });
+  } else if(c === 3){
+    if(!isFiring()) return;
+    player.lastAtk[c] = now;
+    const a = getAimAngle();
+    player.facing = a;
+    bullets.push({ x:player.x, y:player.y, vx:Math.cos(a)*def.bulletSpeed, vy:Math.sin(a)*def.bulletSpeed, dmg: def.dmg*dmgMult(), owner:3, life:120, isSniper:true });
+    spawnParticles(player.x, player.y, '#ffffff', 3);
+  } else if(c === 6){
+    if(!isFiring()) return;
+    player.lastAtk[c] = now;
+    const a = getAimAngle();
+    player.facing = a;
+    let current = pickZombieInAimCone(player, a, def.range, 0.3, visibleToPlayer);
+    if(current){
+      const hitSet = new Set();
+      const chainPoints = [{x:player.x, y:player.y}];
+      let count = 0;
+      while(current && count < def.chainMax && !hitSet.has(current)){
+        damageZombie(current, def.dmg*dmgMult());
+        current.stunUntil = now + def.stunMs;
+        hitSet.add(current);
+        chainPoints.push({x:current.x, y:current.y});
+        count++;
+        const prev = current;
+        current = nearestZombie(prev, def.chainRange, z=> visibleToPlayer(z) && !hitSet.has(z));
+      }
+      player.chainVisual = { points: chainPoints, until: now + 180 };
+      spawnParticles(chainPoints[chainPoints.length-1].x, chainPoints[chainPoints.length-1].y, '#66eeff', 12);
+    }
+  } else if(c === 7){
+    if(!isFiring()) return;
+    player.lastAtk[c] = now;
+    const a = getAimAngle();
+    player.facing = a;
+    bullets.push({ x:player.x, y:player.y, vx:Math.cos(a)*def.bulletSpeed, vy:Math.sin(a)*def.bulletSpeed, dmg: def.dmg*dmgMult(), owner:7, life:100, isFire:true });
+  } else if(c === 8){
+    if(!isFiring()) return;
+    player.lastAtk[c] = now;
+    const a = getAimAngle();
+    player.facing = a;
+    bullets.push({ x:player.x, y:player.y, vx:Math.cos(a)*def.bulletSpeed, vy:Math.sin(a)*def.bulletSpeed, dmg: def.dmg*dmgMult(), owner:8, life:120, splash:def.splash });
+  }
+}
+
+function updateTurrets(now){
+  turrets.forEach(tu=>{
+    if(tu.dead) return;
+    if(tu.type === 1){
+      if(now - tu.lastFire > 150){
+        const target = nearestZombie(tu, 480, visibleToTurret);
+        if(target){
+          tu.lastFire = now;
+          const a = angleTo(tu.x, tu.y, target.x, target.y);
+          tu.angle = a;
+          bullets.push({ x:tu.x, y:tu.y, vx:Math.cos(a)*10, vy:Math.sin(a)*10, dmg: CHAR[2].dmg*dmgMult(), life:80, fromTurret:true });
+        }
+      }
+    } else if(tu.type === 2){
+      if(now - tu.lastFire > 500){
+        tu.lastFire = now;
+        let hitAny = false;
+        zombies.forEach(z=>{ if(!z.dead && z.type!==3 && dist(z,tu) < 100){ damageZombie(z, currentDiff.fireDmgPerTick*dmgMult()); hitAny = true; } });
+        spawnParticles(tu.x, tu.y, '#ff6600', hitAny?8:3);
+      }
+    } else if(tu.type === 3){
+      if(now - tu.lastFire > 2200){
+        const target = nearestZombie(tu, 650, visibleToTurret);
+        if(target){
+          tu.lastFire = now;
+          const a = angleTo(tu.x, tu.y, target.x, target.y);
+          tu.angle = a;
+          bullets.push({ x:tu.x, y:tu.y, vx:Math.cos(a)*7, vy:Math.sin(a)*7, dmg: currentDiff.rpgDmg*dmgMult(), life:150, fromTurret:true, splash:110 });
+        }
+      }
+    } else if(tu.type === 4){
+      if(now - tu.lastFire > 1000){
+        tu.lastFire = now;
+        if(dist(tu, player) < CHAR[1].range && player.hp < player.maxHp){
+          player.hp = Math.min(player.maxHp, player.hp + 20);
+          spawnParticles(player.x, player.y, '#4caf50', 6);
+        }
+      }
+    }
+  });
+}
+
+function update(dt, now){
+  if(!gameStarted || gameOver || mathModalOpen || gamePaused) return;
+
+  let dx=0, dy=0;
+  if(keys['w']||keys['arrowup']) dy -= 1;
+  if(keys['s']||keys['arrowdown']) dy += 1;
+  if(keys['a']||keys['arrowleft']) dx -= 1;
+  if(keys['d']||keys['arrowright']) dx += 1;
+  if(moveVec.x || moveVec.y){ dx = moveVec.x; dy = moveVec.y; }
+  if(dx||dy){
+    const len = Math.hypot(dx,dy);
+    const spd = player.speed * speedMult();
+    player.x += (dx/len)*spd;
+    player.y += (dy/len)*spd;
+    player.x = Math.max(20, Math.min(W-20, player.x));
+    player.y = Math.max(20, Math.min(H-20, player.y));
+  }
+  zombies.forEach(z=>{
+    if(z.type===3 && !z.revealed && dist(z, player) < 45) z.revealed = true;
+  });
+
+  if(currentDiff.autoAim){
+    const t = nearestZombie(player, CHAR[player.current].range || 900, visibleToPlayer);
+    const targetAngle = t ? angleTo(player.x, player.y, t.x, t.y) : (touchAiming ? touchAimAngle : angleTo(player.x, player.y, mouse.x, mouse.y));
+    const maxTurn = (Math.PI/2) * (dt/1000); // ~2s to turn a full 180°
+    player.facing = rotateTowards(player.facing, targetAngle, maxTurn);
+  } else if(touchAiming){ player.facing = touchAimAngle; }
+  else if(!mouse.down || !CHAR[player.current].isMelee){ player.facing = angleTo(player.x, player.y, mouse.x, mouse.y); }
+
+  if(player.current === 5){ updateNinja(now); } else { tryAttack(now); }
+  if(player.meleeFlash>0) player.meleeFlash--;
+
+  if(player.snipeCharge && player.snipeCharge.active && now >= player.snipeCharge.fireTime){
+    fireSniperBeam(player.snipeCharge.target);
+    player.snipeCharge.active = false;
+  }
+
+  if(now < player.electricFieldUntil){
+    if(now - player.electricFieldLastTick >= 500){
+      player.electricFieldLastTick = now;
+      let current = nearestZombie(player, 220, z=> visibleToPlayer(z) && !blocksSkill(z));
+      if(current){
+        const hitSet = new Set();
+        const chainPoints = [{x:player.x, y:player.y}];
+        let count = 0;
+        while(current && count < 3 && !hitSet.has(current)){
+          damageZombie(current, CHAR[2].dmg*dmgMult());
+          current.stunUntil = now + 1000;
+          hitSet.add(current);
+          chainPoints.push({x:current.x, y:current.y});
+          count++;
+          const prev = current;
+          current = nearestZombie(prev, 180, z=> visibleToPlayer(z) && !blocksSkill(z) && !hitSet.has(z));
+        }
+        player.chainVisual = { points: chainPoints, until: now + 180 };
+      }
+      spawnParticles(player.x, player.y, '#66eeff', 10);
+    }
+  }
+
+  if(now < player.spinUntil){
+    if(now - player.spinLastTick >= 300){
+      player.spinLastTick = now;
+      zombies.forEach(z=>{
+        if(!z.dead && visibleToPlayer(z) && !blocksSkill(z) && dist(player, z) < CHAR[1].range) damageZombie(z, CHAR[1].dmg*dmgMult());
+      });
+      spawnParticles(player.x, player.y, '#ffcc55', 6);
+    }
+    player.spinWasActive = true;
+  } else if(player.spinWasActive){
+    player.spinWasActive = false;
+    zombies.forEach(z=>{
+      if(z.dead || !visibleToPlayer(z) || blocksSkill(z)) return;
+      if(dist(player, z) < CHAR[1].range + 20){
+        const a = angleTo(player.x, player.y, z.x, z.y);
+        const push = 70;
+        z.x = Math.max(-40, Math.min(W+40, z.x + Math.cos(a)*push));
+        z.y = Math.max(-40, Math.min(H+40, z.y + Math.sin(a)*push));
+      }
+    });
+    spawnParticles(player.x, player.y, '#ffcc55', 20);
+  }
+
+  if(now < player.poisonUntil){
+    damagePlayer(player.poisonDps * (dt/1000));
+  }
+
+  if(invisTimer > 0){
+    invisTimer -= dt;
+    if(invisTimer <= 0){ invisTimer = 0; player.invisible = false; }
+  }
+
+  if(crate && dist(player, crate) < 34) openMathModal();
+
+  spawnTimer -= dt;
+  if(spawnTimer <= 0 && waveZombiesLeft > 0){
+    spawnZombie(pickZombieType()); waveZombiesLeft--;
+    const baseInterval = Math.max(250, 900 - wave*30);
+    spawnTimer = now < zombieBuffs.spawnUntil ? baseInterval*0.5 : baseInterval;
+  }
+  if(waveZombiesLeft <= 0 && zombies.filter(z=>!z.dead).length === 0){
+    wave++; waveZombiesLeft = 6 + wave*2;
+    if(!crate) spawnCrate();
+    if(wave % 5 === 0 && wave !== lastBossWave){ spawnBoss(); lastBossWave = wave; }
+  }
+
+  updateTurrets(now);
+
+  const speedBuffActive = bossAlive();
+  const wrongAnswerSpeedBuff = now < zombieBuffs.speedUntil;
+  const wrongAnswerDmgBuff = now < zombieBuffs.dmgUntil;
+
+  zombies.forEach(z=>{
+    if(z.dead) return;
+    if(z.hitFlash>0) z.hitFlash--;
+    const tpl = ZTYPES[z.type||0];
+
+    if(now < z.burnUntil){
+      if(now - (z.lastBurnTick||0) > 500){
+        z.lastBurnTick = now;
+        damageZombie(z, currentDiff.fireDmgPerTick*dmgMult());
+        spawnParticles(z.x, z.y, '#ff8833', 3);
+      }
+      if(z.dead) return;
+    }
+
+    const stunned = now < z.stunUntil;
+
+    if(stunned){
+      return;
+    }
+
+    const spdBuff = (speedBuffActive ? 1.5 : 1) * (wrongAnswerSpeedBuff ? 2 : 1);
+    const spd = z.speed * spdBuff;
+
+    // poison zombies fire a visible poison bullet at the player when in range
+    if(tpl.poison){
+      const dPlayer = dist(z, player);
+      if(!player.invisible && dPlayer < tpl.spitRange && now - z.lastSpit > tpl.spitInterval){
+        z.lastSpit = now;
+        const a = angleTo(z.x, z.y, player.x, player.y);
+        zombieBullets.push({ x:z.x, y:z.y, vx:Math.cos(a)*6, vy:Math.sin(a)*6, life:120, isPoison:true });
+        spawnParticles(z.x, z.y, '#8e44ad', 6);
+      }
+    }
+
+    // stealth zombies hunt turrets first
+    let targetX = player.x, targetY = player.y, targetIsPlayer = true;
+    if(tpl.stealth){
+      const tu = nearestTurret(z, 500);
+      if(tu){ targetX = tu.x; targetY = tu.y; targetIsPlayer = false; }
+    }
+
+    if(targetIsPlayer && player.invisible){
+      z.wanderA = z.wanderA || Math.random()*Math.PI*2;
+      z.wanderA += (Math.random()-0.5)*0.1;
+      z.x += Math.cos(z.wanderA)*spd*0.3;
+      z.y += Math.sin(z.wanderA)*spd*0.3;
+    } else {
+      const a = angleTo(z.x, z.y, targetX, targetY);
+      z.x += Math.cos(a)*spd;
+      z.y += Math.sin(a)*spd;
+    }
+    z.x = Math.max(-40, Math.min(W+40, z.x));
+    z.y = Math.max(-40, Math.min(H+40, z.y));
+    if(targetIsPlayer && !player.invisible){
+      const d = dist(z, player);
+      if(d < tpl.hitR){
+        damagePlayer(tpl.dps * (wrongAnswerDmgBuff?2:1) * (dt/1000));
+      }
+    }
+    turrets.forEach(tu=>{
+      if(tu.dead) return;
+      if(dist(z, tu) < tpl.hitR){
+        tu.hp -= tpl.dps * (wrongAnswerDmgBuff?2:1) * (dt/1000);
+        if(tu.hp <= 0){ tu.dead = true; spawnParticles(tu.x, tu.y, '#888888', 18); }
+      }
+    });
+  });
+  zombies = zombies.filter(z=>!z.dead);
+  turrets = turrets.filter(t=>!t.dead);
+
+  bullets.forEach(b=>{
+    if(b.isGrenade){
+      b.t++;
+      const prog = b.t / b.dur;
+      b.x = player.x + (b.tx - player.x)*Math.min(1,prog);
+      b.y = player.y + (b.ty - player.y)*Math.min(1,prog);
+      if(prog >= 1 && !b.exploded){
+        b.exploded = true;
+        spawnParticles(b.tx, b.ty, '#ff8800', 30);
+        zombies.forEach(z=>{ if(!z.dead && visibleToPlayer(z) && !blocksSkill(z) && dist(z,{x:b.tx,y:b.ty}) < 90) killZombie(z); });
+      }
+      return;
+    }
+    if(b.isFireBomb){
+      b.t++;
+      const prog = b.t / b.dur;
+      b.x = player.x + (b.tx - player.x)*Math.min(1,prog);
+      b.y = player.y + (b.ty - player.y)*Math.min(1,prog);
+      if(prog >= 1 && !b.exploded){
+        b.exploded = true;
+        firePatches.push({ x:b.tx, y:b.ty, until: now + 5000, radius: 90, lastTick: now });
+        spawnParticles(b.tx, b.ty, '#ff6600', 26);
+      }
+      return;
+    }
+    b.x += b.vx; b.y += b.vy; b.life--;
+    for(const z of zombies){
+      if(z.dead) continue;
+      if(!visibleToPlayer(z)) continue;
+      const zr = (ZTYPES[z.type||0].hitR) - 6;
+      if(dist(z,b) < zr){
+        if(b.splash){
+          spawnParticles(b.x, b.y, '#ff8800', 24);
+          zombies.forEach(z2=>{ if(!z2.dead && visibleToPlayer(z2) && dist(z2,b) < b.splash) damageZombie(z2, b.dmg); });
+        } else {
+          damageZombie(z, b.dmg);
+          if(b.isFire){ z.burnUntil = now + 3000; }
+        }
+        b.hit = true;
+        break;
+      }
+    }
+  });
+  bullets = bullets.filter(b=> (b.isGrenade || b.isFireBomb) ? b.t < b.dur+15 : (!b.hit && b.life>0 && b.x>-50 && b.x<W+50 && b.y>-50 && b.y<H+50));
+
+  firePatches.forEach(fp=>{
+    if(now - fp.lastTick > 500){
+      fp.lastTick = now;
+      zombies.forEach(z=>{
+        if(!z.dead && visibleToPlayer(z) && !blocksSkill(z) && dist(z, fp) < fp.radius){
+          damageZombie(z, currentDiff.fireDmgPerTick*dmgMult());
+          z.burnUntil = now + 3000;
+        }
+      });
+      spawnParticles(fp.x, fp.y, '#ff6600', 4);
+    }
+  });
+  firePatches = firePatches.filter(fp=> now < fp.until);
+
+  zombieBullets.forEach(b=>{
+    b.x += b.vx; b.y += b.vy; b.life--;
+    if(!b.hit && dist(b, player) < 20){
+      b.hit = true;
+      if(b.isPoison){
+        player.poisonUntil = now + 5000;
+        player.poisonDps = 2.5;
+        spawnParticles(player.x, player.y, '#8e44ad', 10);
+      }
+    }
+  });
+  zombieBullets = zombieBullets.filter(b=> !b.hit && b.life>0 && b.x>-50 && b.x<W+50 && b.y>-50 && b.y<H+50);
+
+  particles.forEach(p=>{ p.x+=p.vx; p.y+=p.vy; p.life--; });
+  particles = particles.filter(p=>p.life>0);
+
+  updateHud(now);
+}
+
+function endGame(){
+  gameOver = true;
+  document.getElementById('msg').style.display='block';
+  document.getElementById('msgSub').textContent = `คะแนน: ${score} — กด R เพื่อเริ่มใหม่ (หรือแตะที่นี่)`;
+}
+
+function updateHud(now){
+  document.getElementById('hpTxt').textContent = Math.ceil(player.hp);
+  document.getElementById('scoreTxt').textContent = score;
+  document.getElementById('waveTxt').textContent = wave;
+  for(let i=1;i<=8;i++){
+    document.getElementById('box'+i).classList.toggle('active', player.current===i);
+    const cd = CHAR[i].skillCd;
+    const elapsed = now - player.lastSkill[i];
+    document.getElementById('fill'+i).style.width = Math.min(100,(elapsed/cd)*100)+'%';
+  }
+  const curCd = CHAR[player.current].skillCd;
+  document.getElementById('skillBtn').classList.toggle('cd', (now - player.lastSkill[player.current]) < curCd);
+  document.getElementById('turretSelect').style.display = player.current===4 ? 'flex' : 'none';
+  const armorBtn = document.getElementById('armorBtn');
+  armorBtn.style.display = player.current===4 ? 'block' : 'none';
+  armorBtn.classList.toggle('cd', now < player.armorCooldownUntil);
+
+  const lines = [];
+  if(now < player.speedBoostUntil) lines.push('⚡ วิ่งเร็ว x2: '+Math.ceil((player.speedBoostUntil-now)/1000)+'s');
+  if(now < player.dmgBoostUntil) lines.push('💥 ดาเมจ x2: '+Math.ceil((player.dmgBoostUntil-now)/1000)+'s');
+  if(now < player.fireRateBoostUntil) lines.push('🔥 ยิงเร็ว x2: '+Math.ceil((player.fireRateBoostUntil-now)/1000)+'s');
+  document.getElementById('buffLines').innerHTML = lines.map(l=>`<div class="buffline">${l}</div>`).join('');
+
+  const badLines = [];
+  if(now < player.poisonUntil) badLines.push('☠️ ติดพิษ: '+Math.ceil((player.poisonUntil-now)/1000)+'s');
+  if(now < zombieBuffs.speedUntil) badLines.push('⚠️ ซอมบี้เร็วขึ้น x2: '+Math.ceil((zombieBuffs.speedUntil-now)/1000)+'s');
+  if(now < zombieBuffs.dmgUntil) badLines.push('⚠️ ซอมบี้แรงขึ้น x2: '+Math.ceil((zombieBuffs.dmgUntil-now)/1000)+'s');
+  if(now < zombieBuffs.spawnUntil) badLines.push('⚠️ ซอมบี้เกิดถี่ขึ้น: '+Math.ceil((zombieBuffs.spawnUntil-now)/1000)+'s');
+  document.getElementById('badBuffLines').innerHTML = badLines.map(l=>`<div class="badbuffline">${l}</div>`).join('');
+}
+
+function draw(){
+  ctx.clearRect(0,0,W,H);
+  ctx.strokeStyle = 'rgba(255,255,255,0.03)';
+  for(let x=0;x<W;x+=40){ ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,H); ctx.stroke(); }
+  for(let y=0;y<H;y+=40){ ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(W,y); ctx.stroke(); }
+
+  if(!gameStarted) return;
+
+  firePatches.forEach(fp=>{
+    ctx.save();
+    ctx.globalAlpha = 0.35 + 0.1*Math.sin(now_()/120);
+    ctx.fillStyle = '#ff6600';
+    ctx.beginPath(); ctx.arc(fp.x, fp.y, fp.radius, 0, Math.PI*2); ctx.fill();
+    ctx.globalAlpha = 1;
+    ctx.strokeStyle = '#ffaa33'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(fp.x, fp.y, fp.radius, 0, Math.PI*2); ctx.stroke();
+    ctx.restore();
+  });
+
+  if(crate){
+    ctx.save();
+    ctx.translate(crate.x, crate.y);
+    const bob = Math.sin(now_()/250)*3;
+    ctx.translate(0, bob);
+    ctx.fillStyle = '#c9922f';
+    ctx.fillRect(-16,-14,32,28);
+    ctx.strokeStyle = '#7a5417'; ctx.lineWidth=3;
+    ctx.strokeRect(-16,-14,32,28);
+    ctx.beginPath(); ctx.moveTo(-16,0); ctx.lineTo(16,0); ctx.stroke();
+    ctx.fillStyle='#ffe066'; ctx.font='bold 16px sans-serif'; ctx.textAlign='center';
+    ctx.fillText('?', 0, 5);
+    ctx.restore();
+  }
+
+  turrets.forEach(tu=>{
+    ctx.save();
+    ctx.translate(tu.x, tu.y);
+    if(tu.type===2){
+      ctx.strokeStyle = 'rgba(255,102,0,0.25)';
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(0,0,100,0,Math.PI*2); ctx.stroke();
+    }
+    if(tu.type===4){
+      ctx.strokeStyle = 'rgba(76,175,80,0.3)';
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(0,0,CHAR[1].range,0,Math.PI*2); ctx.stroke();
+    }
+    ctx.fillStyle = tu.type===1 ? '#555' : (tu.type===2 ? '#7a2d0c' : (tu.type===4 ? '#1b5e20' : '#2f4a2f'));
+    ctx.beginPath(); ctx.arc(0,0,18,0,Math.PI*2); ctx.fill();
+    ctx.strokeStyle = '#111'; ctx.lineWidth=2; ctx.stroke();
+    ctx.font = '18px sans-serif'; ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.fillText(tu.type===1?'🔫':(tu.type===2?'🔥':(tu.type===4?'🩹':'💣')), 0, 1);
+    ctx.restore();
+    ctx.fillStyle = '#222'; ctx.fillRect(tu.x-16, tu.y-28, 32, 5);
+    ctx.fillStyle = '#88ffaa'; ctx.fillRect(tu.x-16, tu.y-28, 32*(tu.hp/tu.maxHp), 5);
+  });
+
+  zombies.forEach(z=>{
+    if(z.type===3 && !z.revealed) return;
+    const tpl = ZTYPES[z.type||0];
+    const r = tpl.radius;
+    ctx.save();
+    ctx.translate(z.x, z.y);
+    ctx.fillStyle = z.hitFlash>0 ? '#ffffff' : tpl.color;
+    ctx.beginPath(); ctx.arc(0,0,r,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle = tpl.boss ? '#fff' : (tpl.color==='#222222' ? '#555' : '#1c3d16');
+    ctx.beginPath(); ctx.arc(-r*0.3,-r*0.25,3,0,Math.PI*2); ctx.arc(r*0.3,-r*0.25,3,0,Math.PI*2); ctx.fill();
+    if(tpl.boss){
+      ctx.fillStyle = '#ffd700';
+      ctx.beginPath();
+      ctx.moveTo(-r*0.6,-r*0.9); ctx.lineTo(-r*0.3,-r*1.4); ctx.lineTo(0,-r*0.9);
+      ctx.lineTo(r*0.3,-r*1.4); ctx.lineTo(r*0.6,-r*0.9); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = 'rgba(170,0,255,'+(0.3+0.2*Math.sin(now_()/200))+')';
+      ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(0,0, r+10, 0, Math.PI*2); ctx.stroke();
+    }
+    if(tpl.blocksSkills){
+      ctx.font = (r*1.1)+'px sans-serif'; ctx.textAlign='center'; ctx.textBaseline='middle';
+      ctx.fillText('🛡️', 0, 0);
+    }
+    ctx.restore();
+    if(now_() < z.stunUntil){
+      ctx.save();
+      ctx.strokeStyle = '#ffee00'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(z.x, z.y, r+5, 0, Math.PI*2); ctx.stroke();
+      ctx.font = (r*0.8)+'px sans-serif'; ctx.textAlign='center';
+      ctx.fillStyle = '#ffee00';
+      ctx.fillText('✨', z.x, z.y-r-10);
+      ctx.restore();
+    }
+    if(now_() < z.burnUntil){
+      ctx.save();
+      ctx.font = (r*0.8)+'px sans-serif'; ctx.textAlign='center';
+      ctx.fillText('🔥', z.x + r*0.6, z.y - r*0.4);
+      ctx.restore();
+    }
+    ctx.fillStyle = '#222'; ctx.fillRect(z.x-r, z.y-r-12, r*2, 5);
+    ctx.fillStyle = tpl.boss ? '#aa00ff' : '#e33'; ctx.fillRect(z.x-r, z.y-r-12, r*2*(z.hp/z.maxHp), 5);
+  });
+
+  bullets.forEach(b=>{
+    if(b.isGrenade){
+      ctx.fillStyle = '#333';
+      ctx.beginPath(); ctx.arc(b.x, b.y, 7, 0, Math.PI*2); ctx.fill();
+      if(b.exploded){
+        ctx.strokeStyle='rgba(255,140,0,0.6)'; ctx.lineWidth=3;
+        ctx.beginPath(); ctx.arc(b.tx,b.ty,90,0,Math.PI*2); ctx.stroke();
+      }
+      return;
+    }
+    if(b.isFireBomb){
+      ctx.fillStyle = '#ff6600';
+      ctx.beginPath(); ctx.arc(b.x, b.y, 7, 0, Math.PI*2); ctx.fill();
+      return;
+    }
+    if(b.splash){
+      ctx.fillStyle = '#3a3a3a';
+      ctx.beginPath(); ctx.arc(b.x, b.y, 6, 0, Math.PI*2); ctx.fill();
+      return;
+    }
+    if(b.isShuriken){
+      ctx.fillStyle = '#cccccc';
+      ctx.save(); ctx.translate(b.x,b.y); ctx.rotate(now_()/60);
+      ctx.beginPath();
+      for(let i=0;i<4;i++){ const a=i*Math.PI/2; ctx.lineTo(Math.cos(a)*6, Math.sin(a)*6); ctx.lineTo(Math.cos(a+0.4)*2, Math.sin(a+0.4)*2); }
+      ctx.closePath(); ctx.fill();
+      ctx.restore();
+      return;
+    }
+    if(b.isFire){
+      ctx.fillStyle = '#ff8833';
+      ctx.beginPath(); ctx.arc(b.x, b.y, 4, 0, Math.PI*2); ctx.fill();
+      return;
+    }
+    ctx.fillStyle = b.isSniper ? '#fff' : '#ffdd55';
+    ctx.beginPath(); ctx.arc(b.x, b.y, 3, 0, Math.PI*2); ctx.fill();
+  });
+
+  zombieBullets.forEach(b=>{
+    ctx.fillStyle = '#8e44ad';
+    ctx.beginPath(); ctx.arc(b.x, b.y, 5, 0, Math.PI*2); ctx.fill();
+  });
+
+  particles.forEach(p=>{
+    ctx.globalAlpha = Math.max(0, p.life/25);
+    ctx.fillStyle = p.color;
+    ctx.fillRect(p.x-2, p.y-2, 4, 4);
+    ctx.globalAlpha = 1;
+  });
+
+  if(player.snipeCharge && player.snipeCharge.active && player.snipeCharge.target && !player.snipeCharge.target.dead){
+    const tg = player.snipeCharge.target;
+    const prog = Math.min(1, (now_()-player.snipeCharge.startTime)/1500);
+    ctx.save();
+    ctx.strokeStyle = 'rgba(255,60,60,0.6)';
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([6,4]);
+    ctx.beginPath(); ctx.moveTo(player.x, player.y); ctx.lineTo(tg.x, tg.y); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.strokeStyle = '#ff3333'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(tg.x, tg.y, 26 - 10*prog, 0, Math.PI*2*prog); ctx.stroke();
+    ctx.restore();
+  }
+  if(now_() < player.sniperBeamUntil){
+    ctx.save();
+    ctx.strokeStyle = 'rgba(255,255,255,0.9)';
+    ctx.lineWidth = 5;
+    const a = player.sniperBeamAngle;
+    ctx.beginPath(); ctx.moveTo(player.x, player.y); ctx.lineTo(player.x+Math.cos(a)*1000, player.y+Math.sin(a)*1000); ctx.stroke();
+    ctx.restore();
+  }
+  if(player.current===5 && player.ninja.state==='charging'){
+    const prog = Math.min(1, (now_()-player.ninja.chargeStart)/1500);
+    ctx.save();
+    ctx.strokeStyle = 'rgba(85,102,255,'+(0.4+0.3*Math.sin(now_()/80))+')';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(player.x, player.y);
+    ctx.lineTo(player.x+Math.cos(player.ninja.angle)*CHAR[5].range*prog, player.y+Math.sin(player.ninja.angle)*CHAR[5].range*prog);
+    ctx.stroke();
+    ctx.restore();
+  }
+  if(player.chainVisual && now_() < player.chainVisual.until){
+    ctx.save();
+    ctx.strokeStyle = '#66eeff';
+    ctx.lineWidth = 3;
+    ctx.shadowColor = '#66eeff';
+    ctx.shadowBlur = 8;
+    const pts = player.chainVisual.points;
+    ctx.beginPath();
+    ctx.moveTo(pts[0].x, pts[0].y);
+    for(let i=1;i<pts.length;i++){
+      const midx = (pts[i-1].x+pts[i].x)/2 + (Math.random()-0.5)*14;
+      const midy = (pts[i-1].y+pts[i].y)/2 + (Math.random()-0.5)*14;
+      ctx.lineTo(midx, midy);
+      ctx.lineTo(pts[i].x, pts[i].y);
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  ctx.save();
+  ctx.translate(player.x, player.y);
+  ctx.globalAlpha = player.invisible ? 0.35 : 1;
+  const def = CHAR[player.current];
+  ctx.fillStyle = (now_() < player.dmgBoostUntil) ? '#ff66ff' : def.color;
+  ctx.beginPath(); ctx.arc(0,0,18,0,Math.PI*2); ctx.fill();
+  ctx.strokeStyle = (now_() < player.speedBoostUntil) ? '#66ccff' : '#000';
+  ctx.lineWidth=2; ctx.stroke();
+  ctx.strokeStyle = '#fff'; ctx.lineWidth=3;
+  ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(Math.cos(player.facing)*26, Math.sin(player.facing)*26); ctx.stroke();
+  ctx.globalAlpha = 1;
+  ctx.restore();
+  if(now_() < player.poisonUntil){
+    ctx.save();
+    ctx.strokeStyle = 'rgba(142,68,173,'+(0.5+0.3*Math.sin(now_()/150))+')';
+    ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(player.x, player.y, 24, 0, Math.PI*2); ctx.stroke();
+    ctx.restore();
+  }
+  if(player.armorHp > 0){
+    ctx.save();
+    ctx.strokeStyle = '#4fc3f7';
+    ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(player.x, player.y, 22, 0, Math.PI*2*(player.armorHp/player.armorMax)); ctx.stroke();
+    ctx.restore();
+  }
+  if(now_() < player.electricFieldUntil){
+    ctx.save();
+    ctx.strokeStyle = 'rgba(102,238,255,'+(0.4+0.3*Math.sin(now_()/90))+')';
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(player.x, player.y, 220, 0, Math.PI*2); ctx.stroke();
+    ctx.restore();
+  }
+
+  if(CHAR[player.current].isMelee && player.meleeFlash>0){
+    const md = CHAR[player.current];
+    ctx.save();
+    ctx.translate(player.x, player.y);
+    ctx.fillStyle = 'rgba(255,204,85,0.35)';
+    ctx.beginPath(); ctx.moveTo(0,0);
+    ctx.arc(0,0, md.range, player.facing-md.arc/2, player.facing+md.arc/2);
+    ctx.closePath(); ctx.fill();
+    ctx.restore();
+  }
+  if(now_() < player.spinUntil){
+    ctx.save();
+    ctx.translate(player.x, player.y);
+    ctx.rotate((now_()/150) % (Math.PI*2));
+    ctx.strokeStyle = 'rgba(255,204,85,0.6)';
+    ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.arc(0,0, CHAR[1].range, 0, Math.PI*1.5); ctx.stroke();
+    ctx.restore();
+  }
+
+  ctx.fillStyle = '#222'; ctx.fillRect(player.x-20, player.y-32, 40, 6);
+  ctx.fillStyle = '#4caf50'; ctx.fillRect(player.x-20, player.y-32, 40*(player.hp/player.maxHp), 6);
+}
+
+let lastTime = performance.now();
+function loop(now){
+  const dt = now - lastTime;
+  lastTime = now;
+  update(dt, now);
+  draw();
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
